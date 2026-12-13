@@ -26,8 +26,71 @@ namespace iot.Forms
             ApplyTheme();
             uiTimer.Start();
 
+            AppServices.Serial.OnPersonDetected += Serial_OnPersonDetected;
+            cmbPorts.Items.AddRange(SerialSensorService.GetPorts());
+            if (cmbPorts.Items.Count > 0) cmbPorts.SelectedIndex = 0;
+        }
+        private void btnConnect_Click(object sender, EventArgs e)
+        {
+            if (AppServices.Serial.IsConnected)
+            {
+                AppServices.Serial.Disconnect();
+                lblConnection.Text = LanguageService.T("არ არის დაკავშირებული", "Not connected");
+                btnConnect.Text = LanguageService.T("დაკავშირება", "Connect");
+                return;
+            }
+
+            if (cmbPorts.SelectedItem == null) return;
+
+            if (AppServices.Serial.Connect(cmbPorts.SelectedItem.ToString()!))
+            {
+                lblConnection.Text = LanguageService.T("დაკავშირებულია: ", "Connected: ") + cmbPorts.Text;
+                btnConnect.Text = LanguageService.T("გათიშვა", "Disconnect");
+            }
+            else
+            {
+                MessageBox.Show(LanguageService.T("პორტთან დაკავშირება ვერ მოხერხდა", "Could not open the port"));
+            }
+        }
+        private void HandlePersonDetected()
+        {
+            AppServices.Countdown.StopCountdown();
+            AppServices.Sensor.DetectPerson();
+            AppServices.Light.TurnOnLight();
+            AppServices.Serial.Send("LIGHT_ON");
+
+            var user = AppServices.Auth.CurrentUser?.Username;
+            AppServices.History.Add("PersonDetected", "", user);
+            AppServices.History.Add("LightOn", "", user);
+
+            lblCountdown.Text = LanguageService.T("უკუთვლა: --", "Countdown: --");
+            UpdateUI();
         }
 
+        private void HandleNoPerson()
+        {
+            AppServices.Sensor.NoPersonDetected();
+            AppServices.History.Add("NoPerson",
+                LanguageService.T("ადამიანი მიატოვა ოთახი", "Person left the room"),
+                AppServices.Auth.CurrentUser?.Username);
+
+            int seconds = AppServices.Settings.Current.CountdownSeconds;
+            if (seconds <= 0) seconds = 30;
+            AppServices.Countdown.StartCountdown(seconds);
+
+            UpdateUI();
+        }
+
+        private void btnPersonDetected_Click(object sender, EventArgs e) => HandlePersonDetected();
+        private void btnNoPerson_Click(object sender, EventArgs e) => HandleNoPerson();
+        // სენსორიდან მოსული სიგნალი მოდის სხვა thread-იდან, ამიტომ Invoke აუცილებელია
+        private void Serial_OnPersonDetected(bool present)
+        {
+            if (InvokeRequired) { Invoke(new Action(() => Serial_OnPersonDetected(present))); return; }
+
+            if (present) HandlePersonDetected();
+            else HandleNoPerson();
+        }
         // ⬇️ აი ეს მეთოდი აკლდა! ⬇️
         private void ApplyLanguage()
         {
@@ -67,38 +130,7 @@ namespace iot.Forms
                 AppServices.Countdown.Update();
             }
         }
-
-        private void btnPersonDetected_Click(object sender, EventArgs e)
-        {
-            AppServices.Countdown.StopCountdown();
-            AppServices.Sensor.DetectPerson();
-            AppServices.Light.TurnOnLight();
-
-            // PersonDetected
-            AppServices.History.Add("PersonDetected", "", AppServices.Auth.CurrentUser?.Username);
-            AppServices.History.Add("LightOn", "", AppServices.Auth.CurrentUser?.Username);
-
-            // NoPerson
-            AppServices.History.Add("NoPerson", "", AppServices.Auth.CurrentUser?.Username);
-
-            AppServices.History.Add("LightOff", "", AppServices.Auth.CurrentUser?.Username);
-
-            UpdateUI();
-        }
-
-        private void btnNoPerson_Click(object sender, EventArgs e)
-        {
-            AppServices.Sensor.NoPersonDetected();
-
-            AppServices.History.Add("NoPerson", LanguageService.T("ადამიანი მიატოვა ოთახი", "Person left the room"), AppServices.Auth.CurrentUser?.Username);
-
-            int countdownSeconds = AppServices.Settings.Current.CountdownSeconds;
-            if (countdownSeconds <= 0) countdownSeconds = 30;
-
-            AppServices.Countdown.StartCountdown(countdownSeconds);
-
-            UpdateUI();
-        }
+ 
 
         private void Countdown_OnTick(int remainingSeconds, int totalSeconds)
         {
@@ -123,6 +155,7 @@ namespace iot.Forms
             }
 
             AppServices.Light.TurnOffLight();
+            AppServices.Serial.Send("LIGHT_OFF");
             AppServices.History.Add("LightOff", LanguageService.T("უკუთვლის დასრულების შემდეგ შუქი გამოირთო", "Light turned off after countdown"), AppServices.Auth.CurrentUser?.Username);
 
             lblCountdown.Text = LanguageService.T("უკუთვლა: --", "Countdown: --");
@@ -207,6 +240,7 @@ namespace iot.Forms
 
         private void MainDashboardForm_FormClosed(object sender, FormClosedEventArgs e)
         {
+            AppServices.Serial.Disconnect();
             Application.Exit();
         }
 

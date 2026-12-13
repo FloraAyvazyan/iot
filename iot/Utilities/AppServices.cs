@@ -17,6 +17,7 @@ namespace iot.Utilities
         public static LightController Light { get; private set; }
 
         public static CountdownManager Countdown { get; private set; } // ⬅️ ეს დავამატეთ
+        public static SerialSensorService Serial { get; private set; }
 
         public static void Initialize()
         {
@@ -29,7 +30,7 @@ namespace iot.Utilities
 
             Sensor = new SensorSimulationService();
             Light = new LightController();
-
+            Serial = new SerialSensorService();
             Countdown = new CountdownManager(); // ⬅️ ეს დავამატეთ
         }
 

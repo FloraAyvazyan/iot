@@ -47,6 +47,9 @@
             btnLogs = new Button();
             btnDarkMode = new Button();
             group = new GroupBox();
+            lblConnection = new Label();
+            btnConnect = new Button();
+            cmbPorts = new ComboBox();
             groupBox1.SuspendLayout();
             group.SuspendLayout();
             SuspendLayout();
@@ -251,6 +254,9 @@
             // group
             // 
             group.Anchor = AnchorStyles.None;
+            group.Controls.Add(lblConnection);
+            group.Controls.Add(btnConnect);
+            group.Controls.Add(cmbPorts);
             group.Controls.Add(btnDarkMode);
             group.Controls.Add(btnLogs);
             group.Controls.Add(btnHistory);
@@ -262,9 +268,37 @@
             group.Location = new Point(39, 6);
             group.MaximumSize = new Size(600, 700);
             group.Name = "group";
-            group.Size = new Size(531, 627);
+            group.Size = new Size(531, 695);
             group.TabIndex = 8;
             group.TabStop = false;
+            // 
+            // lblConnection
+            // 
+            lblConnection.AutoSize = true;
+            lblConnection.Location = new Point(12, 640);
+            lblConnection.Name = "lblConnection";
+            lblConnection.Size = new Size(297, 28);
+            lblConnection.TabIndex = 10;
+            lblConnection.Text = "არ არის დაკავშირებული";
+            // 
+            // btnConnect
+            // 
+            btnConnect.Location = new Point(12, 576);
+            btnConnect.Name = "btnConnect";
+            btnConnect.Size = new Size(179, 50);
+            btnConnect.TabIndex = 9;
+            btnConnect.Text = "დაკავშირება";
+            btnConnect.UseVisualStyleBackColor = true;
+            btnConnect.Click += btnConnect_Click;
+            // 
+            // cmbPorts
+            // 
+            cmbPorts.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbPorts.FormattingEnabled = true;
+            cmbPorts.Location = new Point(12, 534);
+            cmbPorts.Name = "cmbPorts";
+            cmbPorts.Size = new Size(179, 36);
+            cmbPorts.TabIndex = 8;
             // 
             // MainDashboardForm
             // 
@@ -308,5 +342,8 @@
         private Button btnLogs;
         private Button btnDarkMode;
         private GroupBox group;
+        private Label lblConnection;
+        private Button btnConnect;
+        private ComboBox cmbPorts;
     }
 }
