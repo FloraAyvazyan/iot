@@ -62,7 +62,14 @@ namespace iot.Services
 
         public void Disconnect()
         {
-            if (_serialPort.IsOpen) _serialPort.Close();
+            try
+            {
+                if (_serialPort.IsOpen) _serialPort.Close();
+            }
+            catch (Exception ex)
+            {
+                AppServices_LogError(ex);
+            }
         }
 
         private static void AppServices_LogError(Exception ex)

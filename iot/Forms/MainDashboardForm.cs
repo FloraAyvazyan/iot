@@ -7,6 +7,7 @@ namespace iot.Forms
 {
     public partial class MainDashboardForm : Form
     {
+        private string _connectedPort = "";
         public MainDashboardForm()
         {
             InitializeComponent();
@@ -35,22 +36,56 @@ namespace iot.Forms
             if (AppServices.Serial.IsConnected)
             {
                 AppServices.Serial.Disconnect();
-                lblConnection.Text = LanguageService.T("არ არის დაკავშირებული", "Not connected");
-                btnConnect.Text = LanguageService.T("დაკავშირება", "Connect");
+                UpdateConnectionLabel();
                 return;
             }
 
-            if (cmbPorts.SelectedItem == null) return;
-
-            if (AppServices.Serial.Connect(cmbPorts.SelectedItem.ToString()!))
+            if (cmbPorts.SelectedItem == null)
             {
-                lblConnection.Text = LanguageService.T("დაკავშირებულია: ", "Connected: ") + cmbPorts.Text;
+                UpdateConnectionLabel(LanguageService.T("აირჩიეთ პორტი", "Select a port"));
+                return;
+            }
+
+            string port = cmbPorts.SelectedItem.ToString()!;
+            if (AppServices.Serial.Connect(port))
+            {
+                _connectedPort = port;
+                UpdateConnectionLabel();
+            }
+            else
+            {
+                UpdateConnectionLabel(LanguageService.T("დაკავშირება ვერ მოხერხდა", "Connection failed"));
+            }
+        }
+        private void UpdateConnectionLabel(string? failedMessage = null)
+        {
+            if (AppServices.Serial.IsConnected)
+            {
+                lblConnection.Text = LanguageService.T("დაკავშირებულია: ", "Connected: ") + _connectedPort;
+                lblConnection.ForeColor = System.Drawing.Color.FromArgb(46, 204, 113);   // მწვანე
                 btnConnect.Text = LanguageService.T("გათიშვა", "Disconnect");
             }
             else
             {
-                MessageBox.Show(LanguageService.T("პორტთან დაკავშირება ვერ მოხერხდა", "Could not open the port"));
+                lblConnection.Text = failedMessage ?? LanguageService.T("არ არის დაკავშირებული", "Not connected");
+                lblConnection.ForeColor = System.Drawing.Color.FromArgb(231, 76, 60);    // წითელი
+                btnConnect.Text = LanguageService.T("დაკავშირება", "Connect");
             }
+        }
+        private void CheckConnectionAlive()
+        {
+            if (!AppServices.Serial.IsConnected) return;
+
+            string[] ports = SerialSensorService.GetPorts();
+            if (Array.IndexOf(ports, _connectedPort) >= 0) return;   // პორტი ისევ არსებობს
+
+            AppServices.Serial.Disconnect();
+            UpdateConnectionLabel(LanguageService.T("კავშირი გაწყდა", "Connection lost"));
+
+            // განაახლე პორტების სია
+            cmbPorts.Items.Clear();
+            cmbPorts.Items.AddRange(ports);
+            if (cmbPorts.Items.Count > 0) cmbPorts.SelectedIndex = 0;
         }
         private void HandlePersonDetected()
         {
@@ -115,13 +150,23 @@ namespace iot.Forms
                 btnDarkMode.Text = LanguageService.T("🌙 მუქი რეჟიმი", "🌙 Dark Mode");
             else
                 btnDarkMode.Text = LanguageService.T("☀️ ნათელი რეჟიმი", "☀️ Light Mode");
+            // კავშირის სტატუსი და ღილაკი (ტექსტიც და ფერიც)
+            UpdateConnectionLabel();
 
+            // უკუთვლის მოსვენების ტექსტი
+            if (!AppServices.Countdown.IsActive)
+                lblCountdown.Text = LanguageService.T("უკუთვლა: --", "Countdown: --");
+
+            // "ბოლო დაფიქსირება" მანამ, სანამ სენსორმა ჯერ არაფერი დააფიქსირა
+            if (!AppServices.Sensor.LastDetectionTime.HasValue)
+                lblLastDetection.Text = LanguageService.T("ბოლო დაფიქსირება: --:--:--", "Last Detection: --:--:--");
             UpdateUI(); // სტატუსების განახლება
         }
 
         // ტაიმერი: ყოველ წამს ახლდება დრო და Countdown
         private void uiTimer_Tick(object sender, EventArgs e)
         {
+            CheckConnectionAlive();
             lblCurrentTime.Text = LanguageService.T("დრო: ", "Time: ") + DateTime.Now.ToString("HH:mm:ss");
 
             // თუ უკუთვლა აქტიურია, ვამცირებთ დროს

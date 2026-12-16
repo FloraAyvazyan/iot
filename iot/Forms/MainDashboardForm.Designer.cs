@@ -63,10 +63,10 @@
             // btnLogout
             // 
             btnLogout.BackColor = Color.Silver;
-            btnLogout.Location = new Point(340, 571);
+            btnLogout.Location = new Point(345, 576);
             btnLogout.Margin = new Padding(4);
             btnLogout.Name = "btnLogout";
-            btnLogout.Size = new Size(179, 37);
+            btnLogout.Size = new Size(179, 50);
             btnLogout.TabIndex = 0;
             btnLogout.Text = "Logout";
             btnLogout.UseVisualStyleBackColor = false;
@@ -283,12 +283,15 @@
             // 
             // btnConnect
             // 
+            btnConnect.BackColor = Color.FromArgb(52, 152, 219);
+            btnConnect.Cursor = Cursors.Hand;
+            btnConnect.ForeColor = SystemColors.ControlLightLight;
             btnConnect.Location = new Point(12, 576);
             btnConnect.Name = "btnConnect";
             btnConnect.Size = new Size(179, 50);
             btnConnect.TabIndex = 9;
             btnConnect.Text = "დაკავშირება";
-            btnConnect.UseVisualStyleBackColor = true;
+            btnConnect.UseVisualStyleBackColor = false;
             btnConnect.Click += btnConnect_Click;
             // 
             // cmbPorts
