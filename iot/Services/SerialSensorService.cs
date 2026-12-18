@@ -5,9 +5,13 @@ namespace iot.Services
     public class SerialSensorService
     {
         private readonly SerialPort _serialPort;
-        public event Action<bool>? OnPersonDetected;
+        private bool _connected;                                  // ახალი
 
-        public bool IsConnected => _serialPort.IsOpen;
+        public event Action<bool>? OnPersonDetected;
+        public event Action? OnConnectionLost;
+
+        public string? LastError { get; private set; }
+        public bool IsConnected => _connected;                    // შეცვლილი
 
         public SerialSensorService()
         {
@@ -18,6 +22,7 @@ namespace iot.Services
                 DtrEnable = true
             };
             _serialPort.DataReceived += SerialPort_DataReceived;
+            _serialPort.ErrorReceived += (s, e) => OnConnectionLost?.Invoke();
         }
 
         public static string[] GetPorts() => SerialPort.GetPortNames();
@@ -30,10 +35,14 @@ namespace iot.Services
                 _serialPort.PortName = portName;
                 _serialPort.BaudRate = baudRate;
                 _serialPort.Open();
+                _connected = true;                                // ახალი
+                LastError = null;
                 return true;
             }
             catch (Exception ex)
             {
+                _connected = false;                               // ახალი
+                LastError = ex.Message;
                 AppServices_LogError(ex);
                 return false;
             }
@@ -43,9 +52,13 @@ namespace iot.Services
         {
             try
             {
-                if (_serialPort.IsOpen) _serialPort.WriteLine(command);
+                if (_connected && _serialPort.IsOpen) _serialPort.WriteLine(command);
             }
-            catch (Exception ex) { AppServices_LogError(ex); }
+            catch (Exception ex)
+            {
+                AppServices_LogError(ex);
+                OnConnectionLost?.Invoke();
+            }
         }
 
         private void SerialPort_DataReceived(object sender, SerialDataReceivedEventArgs e)
@@ -53,15 +66,20 @@ namespace iot.Services
             try
             {
                 string data = _serialPort.ReadLine().Trim();
-                if (data.Contains("PRESENCE")) OnPersonDetected?.Invoke(true);
-                else if (data.Contains("EMPTY")) OnPersonDetected?.Invoke(false);
+                if (data.Contains("PRESENCE")) OnPersonDetected?.Invoke(false);   // შებრუნებული
+                else if (data.Contains("EMPTY")) OnPersonDetected?.Invoke(true);  // შებრუნებული
             }
             catch (TimeoutException) { }
-            catch (Exception ex) { AppServices_LogError(ex); }
+            catch (Exception ex)
+            {
+                AppServices_LogError(ex);
+                OnConnectionLost?.Invoke();
+            }
         }
 
         public void Disconnect()
         {
+            _connected = false;                                   // ახალი, პირველივე ხაზად
             try
             {
                 if (_serialPort.IsOpen) _serialPort.Close();
@@ -69,6 +87,21 @@ namespace iot.Services
             catch (Exception ex)
             {
                 AppServices_LogError(ex);
+            }
+        }
+
+        public bool IsAlive()
+        {
+            if (!_connected) return false;                        // შეცვლილი
+            try
+            {
+                _ = _serialPort.BytesToRead;
+                _ = _serialPort.CtsHolding;
+                return true;
+            }
+            catch
+            {
+                return false;   // მოწყობილობა ამოღებულია
             }
         }
 

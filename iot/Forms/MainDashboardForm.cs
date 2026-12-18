@@ -7,10 +7,21 @@ namespace iot.Forms
 {
     public partial class MainDashboardForm : Form
     {
+        private const int WM_DEVICECHANGE = 0x0219;
+        public event Action? OnConnectionLost;
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+
+            // USB მოწყობილობა ჩაერთო ან ამოიღეს
+            if (m.Msg == WM_DEVICECHANGE && IsHandleCreated)
+                BeginInvoke(new Action(CheckConnectionAlive));
+        }
         private string _connectedPort = "";
         public MainDashboardForm()
         {
             InitializeComponent();
+
         }
 
         private void MainDashboardForm_Load(object sender, EventArgs e)
@@ -75,16 +86,13 @@ namespace iot.Forms
         private void CheckConnectionAlive()
         {
             if (!AppServices.Serial.IsConnected) return;
-
-            string[] ports = SerialSensorService.GetPorts();
-            if (Array.IndexOf(ports, _connectedPort) >= 0) return;   // პორტი ისევ არსებობს
+            if (AppServices.Serial.IsAlive()) return;   // ისევ ცოცხალია
 
             AppServices.Serial.Disconnect();
-            UpdateConnectionLabel(LanguageService.T("კავშირი გაწყდა", "Connection lost"));
+            UpdateConnectionLabel(LanguageService.T("არ მოხდა დაკავშირება", "Not connected"));
 
-            // განაახლე პორტების სია
             cmbPorts.Items.Clear();
-            cmbPorts.Items.AddRange(ports);
+            cmbPorts.Items.AddRange(SerialSensorService.GetPorts());
             if (cmbPorts.Items.Count > 0) cmbPorts.SelectedIndex = 0;
         }
         private void HandlePersonDetected()
@@ -212,14 +220,22 @@ namespace iot.Forms
         // UI-ს განახლების დამხმარე მეთოდი
         private void UpdateUI()
         {
+            bool night = AppServices.Sensor.IsPersonDetected;
+            var settings = AppServices.Settings.Current;
+            if (settings.IsDarkMode != night)
+            {
+                settings.IsDarkMode = night;
+                AppServices.Settings.Save(settings);
+            }
+            ApplyTheme();
             // ოთახის სტატუსი
             if (AppServices.Sensor.IsPersonDetected)
             {
-                lblRoomStatus.Text = LanguageService.T("დაკავებულია", "Occupied");
-                lblRoomStatus.ForeColor = System.Drawing.Color.Green;
+                // სენსორი აქტიურია = ღამე (წითელი)
+                lblRoomStatus.Text = LanguageService.T("ღამე", "Night");
+                lblRoomStatus.ForeColor = System.Drawing.Color.Red;
 
-                // ⬇️ როცა ადამიანია: მწვანე ღილაკი ინთება, წითელი ქრება
-                btnPersonDetected.BackColor = System.Drawing.Color.FromArgb(39, 174, 96); // მუქი მწვანე
+                btnPersonDetected.BackColor = System.Drawing.Color.FromArgb(192, 57, 43); // მუქი წითელი
                 btnPersonDetected.Font = new System.Drawing.Font(btnPersonDetected.Font, System.Drawing.FontStyle.Bold);
 
                 btnNoPerson.BackColor = System.Drawing.Color.FromArgb(189, 195, 199); // ნაცრისფერი
@@ -227,11 +243,11 @@ namespace iot.Forms
             }
             else
             {
-                lblRoomStatus.Text = LanguageService.T("ცარიელია", "Empty");
-                lblRoomStatus.ForeColor = System.Drawing.Color.Red;
+                // სენსორი არააქტიურია = დღე (მწვანე)
+                lblRoomStatus.Text = LanguageService.T("დღე", "Day");
+                lblRoomStatus.ForeColor = System.Drawing.Color.Green;
 
-                // ⬇️ როცა ცარიელია: წითელი ღილაკი ინთება, მწვანე ქრება
-                btnNoPerson.BackColor = System.Drawing.Color.FromArgb(192, 57, 43); // მუქი წითელი
+                btnNoPerson.BackColor = System.Drawing.Color.FromArgb(39, 174, 96); // მუქი მწვანე
                 btnNoPerson.Font = new System.Drawing.Font(btnNoPerson.Font, System.Drawing.FontStyle.Bold);
 
                 btnPersonDetected.BackColor = System.Drawing.Color.FromArgb(189, 195, 199); // ნაცრისფერი
